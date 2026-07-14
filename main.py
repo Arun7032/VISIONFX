@@ -10,6 +10,7 @@ from effects.energy_orb import EnergyOrb
 
 from tracking.landmark_utils import midpoint
 from effects.camera_shake import CameraShake
+from engine.energy_engine import EnergyState
 
 import cv2
 
@@ -85,6 +86,8 @@ def main():
                                         pinch_distance,
                                     )
 
+# Draw beam
+
         if energy.core_alive and thumb is not None and index is not None:
 
             beam.draw(
@@ -111,6 +114,8 @@ def main():
                 energy.charge,
             )
 
+# Charge
+
         cv2.putText(
             frame,
             f"Charge : {int(energy.charge * 100)}%",
@@ -121,6 +126,8 @@ def main():
             2,
         )
 
+# State
+
         cv2.putText(
             frame,
             f"State : {energy.state.name}",
@@ -130,6 +137,33 @@ def main():
             (255, 255, 255),
             2,
         )
+
+        if energy.state.name == "OVERLOAD":
+
+            cv2.putText(
+                frame,
+                "!!! OVERLOAD !!!",
+                (20, 280),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                1,
+                (0, 0, 255),
+                3,
+            )
+        
+        if energy.state == EnergyState.OVERLOAD:
+
+            cv2.putText(
+                frame,
+                "OVERLOAD!",
+                (20, 280),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                1,
+                (0, 0, 255),
+                3,
+            )
+
+
+# FPS
 
         fps.draw(frame)
 
@@ -143,9 +177,14 @@ def main():
             2,
         )
 
+        shake_charge = energy.charge
+
+        if energy.state == EnergyState.OVERLOAD:
+            shake_charge = 1.2
+
         frame = shake.apply(
             frame,
-            energy.charge,
+            shake_charge,
         )
 
         cv2.imshow("VisionFX", frame)

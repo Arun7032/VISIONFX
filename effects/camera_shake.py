@@ -5,23 +5,26 @@ class CameraShake:
 
     def apply(self, frame, charge):
 
-        if charge < 0.8:
+        if charge < 0.80:
             return frame
 
-        strength = int((charge - 0.8) * 40)
+        import cv2
+        import numpy as np
+        import random
+
+        intensity = (charge - 0.80) / 0.20
+
+        strength = int(1 + intensity * 12)
 
         dx = random.randint(-strength, strength)
         dy = random.randint(-strength, strength)
 
         h, w = frame.shape[:2]
 
-        matrix = [[1, 0, dx],
-                  [0, 1, dy]]
-
-        import cv2
-        import numpy as np
-
-        matrix = np.float32(matrix)
+        matrix = np.float32([
+            [1, 0, dx],
+            [0, 1, dy],
+        ])
 
         return cv2.warpAffine(
             frame,
