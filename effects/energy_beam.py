@@ -1,5 +1,6 @@
 import cv2
 from effects.glow import GlowRenderer
+from effects.lightning import LightningBeam
 
 
 class EnergyBeam:
@@ -7,6 +8,7 @@ class EnergyBeam:
     def __init__(self):
 
         self.glow = GlowRenderer()
+        self.lightning = LightningBeam()
 
     def draw(
         self,
@@ -34,4 +36,12 @@ class EnergyBeam:
             end,
             color,
             charge,
+        )
+
+        self.lightning.draw(
+            frame,
+            start,
+            end,
+            (255, 255, 255),
+            thickness=2,
         )
