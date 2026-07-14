@@ -1,28 +1,37 @@
 import cv2
+from effects.glow import GlowRenderer
 
 
 class EnergyBeam:
-    """
-    Draws an energy beam between two points.
-    """
 
-    def draw(self, frame, start_point, end_point, charge):
+    def __init__(self):
 
-        # Thickness grows with charge
-        thickness = int(2 + charge * 10)
+        self.glow = GlowRenderer()
 
-        # Color changes based on charge
+    def draw(
+        self,
+        frame,
+        start,
+        end,
+        charge,
+    ):
+
         if charge < 0.33:
-            color = (0, 255, 0)        # Green
-        elif charge < 0.66:
-            color = (0, 255, 255)      # Yellow
-        else:
-            color = (0, 165, 255)      # Orange
 
-        cv2.line(
+            color = (0, 255, 0)
+
+        elif charge < 0.66:
+
+            color = (0, 255, 255)
+
+        else:
+
+            color = (0, 165, 255)
+
+        self.glow.draw_glow_line(
             frame,
-            start_point,
-            end_point,
+            start,
+            end,
             color,
-            thickness,
+            charge,
         )
