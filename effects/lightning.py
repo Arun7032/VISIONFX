@@ -10,6 +10,7 @@ class LightningBeam:
         start,
         end,
         color,
+        charge,
         thickness=2,
         segments=18,
     ):
@@ -27,13 +28,16 @@ class LightningBeam:
             y = int(y1 + (y2 - y1) * t)
 
             if i != 0 and i != segments:
-                x += random.randint(-8, 8)
-                y += random.randint(-8, 8)
+                max_offset = int(5 + charge * 20)
+
+                x += random.randint(-max_offset, max_offset)
+                y += random.randint(-max_offset, max_offset)
 
             points.append((x, y))
 
         for i in range(len(points) - 1):
 
+            # Main lightning bolt
             cv2.line(
                 frame,
                 points[i],
@@ -41,3 +45,21 @@ class LightningBeam:
                 color,
                 thickness,
             )
+
+            # Random branch lightning
+            if random.random() < 0.25:
+
+                branch_start = points[i]
+
+                branch_end = (
+                    branch_start[0] + random.randint(-20, 20),
+                    branch_start[1] + random.randint(-20, 20),
+                )
+
+                cv2.line(
+                    frame,
+                    branch_start,
+                    branch_end,
+                    color,
+                    1,
+                )

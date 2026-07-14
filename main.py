@@ -4,8 +4,12 @@ from tracking.hand_tracker import HandTracker
 from gestures.pinch_detector import PinchDetector
 from engine.energy_engine import EnergyEngine
 from effects.energy_beam import EnergyBeam
-from effects.energy_core import EnergyCore
+
+# from effects.energy_core import EnergyCore
+from effects.energy_orb import EnergyOrb
+
 from tracking.landmark_utils import midpoint
+from effects.camera_shake import CameraShake
 
 import cv2
 
@@ -18,7 +22,10 @@ def main():
     pinch = PinchDetector()
     energy_engine = EnergyEngine()
     beam = EnergyBeam()
-    core = EnergyCore()
+    # core = EnergyCore()
+    orb = EnergyOrb()
+
+    shake = CameraShake()
 
     while True:
 
@@ -92,9 +99,15 @@ def main():
                 index,
             )
 
-            core.draw(
+            # core.draw(
+            #     frame,
+            #     center,
+            #     energy.charge,
+            # )
+
+            orb.update(center)
+            orb.draw(
                 frame,
-                center,
                 energy.charge,
             )
 
@@ -128,6 +141,11 @@ def main():
             0.8,
             (255, 0, 0),
             2,
+        )
+
+        frame = shake.apply(
+            frame,
+            energy.charge,
         )
 
         cv2.imshow("VisionFX", frame)
