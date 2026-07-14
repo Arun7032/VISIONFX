@@ -19,10 +19,10 @@ class HandTracker:
             min_tracking_confidence=tracking_confidence,
         )
 
+
     def process(self, frame):
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        results = self.hands.process(rgb)
-        return results
+        return self.hands.process(rgb)
 
     def draw(self, frame, results):
         hand_count = 0

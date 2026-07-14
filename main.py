@@ -1,15 +1,27 @@
 from camera.camera import Camera
 from camera.fps import FPSCounter
-import cv2
 from tracking.hand_tracker import HandTracker
+from gestures.pinch_detector import PinchDetector
+from engine.energy_engine import EnergyEngine
+from effects.energy_beam import EnergyBeam
+from effects.energy_core import EnergyCore
+from tracking.landmark_utils import midpoint
+
+import cv2
 
 
 def main():
+
     camera = Camera()
     fps = FPSCounter()
     tracker = HandTracker()
+    pinch = PinchDetector()
+    energy_engine = EnergyEngine()
+    beam = EnergyBeam()
+    core = EnergyCore()
 
     while True:
+
         frame = camera.read_frame()
 
         if frame is None:
@@ -18,13 +30,99 @@ def main():
         fps.update()
 
         results = tracker.process(frame)
+
+        frame_height, frame_width = frame.shape[:2]
+
+        # Default values every frame
+        pinch_event = None
+        is_pinching = False
+        pinch_distance = 9999
+        thumb = None
+        index = None
+
+        if results.multi_hand_landmarks:
+
+            hand_landmarks = results.multi_hand_landmarks[0]
+
+            (
+                pinch_event,
+                is_pinching,
+                thumb,
+                index,
+                pinch_distance,
+            ) = pinch.detect(
+                hand_landmarks,
+                frame_width,
+                frame_height,
+            )
+
+            cv2.circle(frame, thumb, 8, (0, 255, 0), -1)
+            cv2.circle(frame, index, 8, (0, 255, 0), -1)
+
+            cv2.line(frame, thumb, index, (255, 255, 0), 2)
+
+            cv2.putText(
+                frame,
+                f"Distance : {int(pinch_distance)}",
+                (20, 120),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.7,
+                (255, 255, 255),
+                2,
+            )
+
         hands = tracker.draw(frame, results)
+
+        energy = energy_engine.update(
+                                        pinch_event,
+                                        pinch_distance,
+                                    )
+
+        if energy.core_alive and thumb is not None and index is not None:
+
+            beam.draw(
+                frame,
+                thumb,
+                index,
+                energy.charge,
+            )
+
+            center = midpoint(
+                thumb,
+                index,
+            )
+
+            core.draw(
+                frame,
+                center,
+                energy.charge,
+            )
+
+        cv2.putText(
+            frame,
+            f"Charge : {int(energy.charge * 100)}%",
+            (20, 160),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.8,
+            (0, 255, 255),
+            2,
+        )
+
+        cv2.putText(
+            frame,
+            f"State : {energy.state.name}",
+            (20, 200),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.8,
+            (255, 255, 255),
+            2,
+        )
 
         fps.draw(frame)
 
         cv2.putText(
             frame,
-            f"Hands: {hands}",
+            f"Hands : {hands}",
             (20, 80),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.8,
@@ -42,4 +140,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
