@@ -1,11 +1,11 @@
-import cv2
+import math
+import time
+
 from effects.glow import GlowRenderer
 from effects.lightning import LightningBeam
 from effects.particles import ParticleSystem
 from effects.spring import SpringPoint
 
-import time
-import math
 
 class EnergyBeam:
 
@@ -14,38 +14,50 @@ class EnergyBeam:
         self.glow = GlowRenderer()
         self.lightning = LightningBeam()
         self.particles = ParticleSystem()
+
         self.spring_start = SpringPoint()
         self.spring_end = SpringPoint()
 
-    def draw(
-        self,
-        frame,
-        start,
-        end,
-        charge,
-    ):
-        
+    def draw(self, frame, start, end, charge):
+
+        # Smooth the endpoints
         start = self.spring_start.update(start)
         end = self.spring_end.update(end)
 
-        if charge < 0.33:
-            color = (0, 255, 0)
+        # ----------------------------------
+        # Beam color based on charge
+        # ----------------------------------
 
-        elif charge < 0.66:
-            color = (0, 255, 255)
+        if charge < 0.25:
+
+            color = (0, 255, 0)          # Green
+
+        elif charge < 0.50:
+
+            color = (0, 255, 255)        # Yellow
+
+        elif charge < 0.75:
+
+            color = (0, 165, 255)        # Orange
 
         else:
-            color = (0, 165, 255)
 
-        # -----------------------------
-        # Pulse animation
-        # -----------------------------
+            color = (0, 0, 255)          # Red
 
-        pulse = (math.sin(time.time() * 8) + 1) / 2
+        # ----------------------------------
+        # Pulse Animation
+        # ----------------------------------
 
-        animated_charge = charge + pulse * 0.15
+        pulse = (math.sin(time.time() * 8.0) + 1.0) / 2.0
 
-        animated_charge = min(animated_charge, 1.0)
+        animated_charge = min(
+            charge + pulse * 0.15,
+            1.0,
+        )
+
+        # ----------------------------------
+        # Glow
+        # ----------------------------------
 
         self.glow.draw_glow_line(
             frame,
@@ -54,6 +66,10 @@ class EnergyBeam:
             color,
             animated_charge,
         )
+
+        # ----------------------------------
+        # Lightning
+        # ----------------------------------
 
         self.lightning.draw(
             frame,
@@ -65,6 +81,10 @@ class EnergyBeam:
             segments=int(10 + animated_charge * 18),
         )
 
+        # ----------------------------------
+        # Particles
+        # ----------------------------------
+
         self.particles.emit(
             start,
             end,
@@ -73,5 +93,4 @@ class EnergyBeam:
         )
 
         self.particles.update()
-
         self.particles.draw(frame)

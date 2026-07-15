@@ -1,13 +1,17 @@
+import cv2
 import math
 import time
-import cv2
+import random
+from effects.lightning import LightningBeam
 
 
 class EnergyOrb:
 
     def __init__(self):
+
         self.x = None
         self.y = None
+        self.lightning = LightningBeam()
 
     def update(self, target):
 
@@ -17,29 +21,53 @@ class EnergyOrb:
             self.x = tx
             self.y = ty
 
-        # Smooth movement (inertia)
-        self.x += (tx - self.x) * 0.20
-        self.y += (ty - self.y) * 0.20
+        self.x += (tx - self.x) * 0.25
+        self.y += (ty - self.y) * 0.25
 
     def draw(self, frame, charge):
 
-        pulse = (math.sin(time.time() * 8) + 1) / 2
+        if self.x is None:
+            return
 
-        radius = int(
-            10
-            + charge * 20
-            + pulse * (2 + charge * 6)
+        pulse = (math.sin(time.time() * 10) + 1) / 2
+
+        base_radius = (
+            12 +
+            charge * 32 +
+            pulse * (4 + charge * 10)
         )
 
-        if charge < 0.33:
-            color = (0, 255, 0)
-        elif charge < 0.66:
-            color = (0, 255, 255)
-        else:
-            color = (0, 165, 255)
+        wobble = 0
 
-        # Glow layers
-        for r in range(radius + 12, radius, -3):
+        if charge > 0.80:
+
+            wobble = math.sin(time.time() * 25) * charge * 4
+
+        radius = int(base_radius + wobble)
+
+        # ----------------------------
+        # Color
+        # ----------------------------
+
+        if charge < 0.25:
+            color = (0,255,0)
+
+        elif charge < 0.50:
+            color = (0,255,255)
+
+        elif charge < 0.75:
+            color = (0,165,255)
+
+        else:
+            color = (0,0,255)
+
+        # ----------------------------
+        # Large Glow
+        # ----------------------------
+
+        for r in range(radius + 50, radius, -2):
+
+            alpha = max(0.02, 0.18 - (r-radius)*0.003)
 
             overlay = frame.copy()
 
@@ -53,46 +81,130 @@ class EnergyOrb:
 
             cv2.addWeighted(
                 overlay,
-                0.08,
+                alpha,
                 frame,
-                0.92,
+                1-alpha,
                 0,
                 frame,
             )
 
-        # Bright core
+        # ----------------------------
+        # Outer Plasma Ring
+        # ----------------------------
+
         cv2.circle(
             frame,
             (int(self.x), int(self.y)),
+            radius+4,
+            color,
+            2,
+        )
+
+        # ----------------------------
+        # Rotating Plasma Ring
+        # ----------------------------
+
+        t = time.time() * 4
+
+        spark_count = 8 + int(charge * 8)
+
+        ring_points = []
+
+        for i in range(spark_count):
+
+            angle = (2 * math.pi * i / spark_count) + t
+
+            orbit = radius + 8
+
+            x = int(self.x + orbit * math.cos(angle))
+            y = int(self.y + orbit * math.sin(angle))
+
+            ring_points.append((x, y))
+
+            cv2.circle(
+                frame,
+                (x, y),
+                2,
+                (255, 255, 255),
+                -1,
+            )
+
+            cv2.circle(
+                frame,
+                (x, y),
+                4,
+                color,
+                1,
+            )
+
+        # ----------------------------
+        # Electric Arcs
+        # ----------------------------
+
+        for point in ring_points:
+
+            if random.random() < 0.35:
+
+                self.lightning.draw(
+                    frame,
+                    (int(self.x), int(self.y)),
+                    point,
+                    (255, 255, 255),
+                    charge,
+                    thickness=1,
+                    segments=4,
+                )
+        # ----------------------------
+        # Plasma Core
+        # ----------------------------
+
+        for i in range(3):
+
+            overlay = frame.copy()
+
+            r = radius - i * 4
+
+            alpha = 0.12 - i * 0.03
+
+            cv2.circle(
+                overlay,
+                (int(self.x), int(self.y)),
+                r,
+                color,
+                -1,
+            )
+
+            cv2.addWeighted(
+                overlay,
+                alpha,
+                frame,
+                1 - alpha,
+                0,
+                frame,
+            )
+
+        offset_x = int(math.sin(time.time() * 18) * charge * 2)
+        offset_y = int(math.cos(time.time() * 16) * charge * 2)
+
+        cv2.circle(
+            frame,
+            (
+                int(self.x + offset_x),
+                int(self.y + offset_y),
+            ),
             radius,
             color,
             -1,
         )
 
-        # White center
+        # ----------------------------
+        # Bright Center
+        # ----------------------------
+
         cv2.circle(
             frame,
             (int(self.x), int(self.y)),
-            max(2, radius // 3),
-            (255, 255, 255),
+            max(4, radius//3),
+            (255,255,255),
             -1,
         )
-
-        for _ in range(int(charge * 8)):
-
-            import random
-
-            angle = random.uniform(0, 6.28)
-
-            dist = random.randint(radius + 3, radius + 10)
-
-            x = int(self.x + dist * math.cos(angle))
-            y = int(self.y + dist * math.sin(angle))
-
-            cv2.circle(
-                frame,
-                (x, y),
-                1,
-                color,
-                -1,
-            )

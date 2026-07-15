@@ -1,16 +1,21 @@
 from camera.camera import Camera
 from camera.fps import FPSCounter
+
 from tracking.hand_tracker import HandTracker
-from gestures.pinch_detector import PinchDetector
-from engine.energy_engine import EnergyEngine
-from effects.energy_beam import EnergyBeam
-
-# from effects.energy_core import EnergyCore
-from effects.energy_orb import EnergyOrb
-
 from tracking.landmark_utils import midpoint
-from effects.camera_shake import CameraShake
-from engine.energy_engine import EnergyState
+
+from gestures.pinch_detector import PinchDetector
+
+from engine.energy_engine import EnergyEngine, EnergyState
+
+from effects.energy_beam import EnergyBeam
+from effects.energy_orb import EnergyOrb
+from gestures.forward_punch import ForwardPunchDetector
+from effects.energy_projectile import EnergyProjectile
+
+from effects.explosion import Explosion
+
+from engine.power import Power
 
 import cv2
 
@@ -19,14 +24,21 @@ def main():
 
     camera = Camera()
     fps = FPSCounter()
+
     tracker = HandTracker()
     pinch = PinchDetector()
-    energy_engine = EnergyEngine()
-    beam = EnergyBeam()
-    # core = EnergyCore()
-    orb = EnergyOrb()
 
-    shake = CameraShake()
+    energy_engine = EnergyEngine()
+
+    beam = EnergyBeam()
+    orb = EnergyOrb()
+    projectile = EnergyProjectile()
+
+    current_power = Power.PLASMA
+
+    explosion = Explosion()
+
+    punch = ForwardPunchDetector()
 
     while True:
 
@@ -41,12 +53,12 @@ def main():
 
         frame_height, frame_width = frame.shape[:2]
 
-        # Default values every frame
         pinch_event = None
-        is_pinching = False
         pinch_distance = 9999
+
         thumb = None
         index = None
+        punch_detected = False
 
         if results.multi_hand_landmarks:
 
@@ -64,6 +76,9 @@ def main():
                 frame_height,
             )
 
+            punch_detected = punch.detect(hand_landmarks)
+
+
             cv2.circle(frame, thumb, 8, (0, 255, 0), -1)
             cv2.circle(frame, index, 8, (0, 255, 0), -1)
 
@@ -78,17 +93,36 @@ def main():
                 (255, 255, 255),
                 2,
             )
+        
 
         hands = tracker.draw(frame, results)
 
         energy = energy_engine.update(
-                                        pinch_event,
-                                        pinch_distance,
-                                    )
+            pinch_event,
+            pinch_distance,
+        )
 
-# Draw beam
+        # -----------------------------
+        # Draw Beam & Orb
+        # -----------------------------
 
-        if energy.core_alive and thumb is not None and index is not None:
+        cv2.putText(
+                frame,
+                f"Choose Power : {current_power.name}",
+                (20, 240),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.8,
+                (255, 255, 255),
+                2,
+            )
+
+        if (
+            energy.state == EnergyState.ACTIVE
+            and not projectile.active
+            and thumb is not None
+            and index is not None
+        ):
+            
 
             beam.draw(
                 frame,
@@ -97,24 +131,60 @@ def main():
                 energy.charge,
             )
 
+            
+
             center = midpoint(
                 thumb,
                 index,
             )
 
-            # core.draw(
-            #     frame,
-            #     center,
-            #     energy.charge,
-            # )
-
             orb.update(center)
+
             orb.draw(
                 frame,
                 energy.charge,
             )
 
-# Charge
+        # if (
+        #     punch_detected
+        #     and energy.charge > 0.95
+        #     and not projectile.active
+        # ):
+
+        if (
+            punch_detected
+            and energy.charge >= 1.0
+            and not projectile.active
+            and thumb is not None
+            and index is not None
+        ):
+
+            center = midpoint(
+                thumb,
+                index,
+            )
+
+            dx = index[0] - thumb[0]
+            dy = index[1] - thumb[1]
+
+            length = (dx * dx + dy * dy) ** 0.5
+
+            if length == 0:
+                length = 1
+
+            target = (
+                int(center[0] + dx / length * 500),
+                int(center[1] + dy / length * 500),
+            )
+
+            projectile.launch(
+                center,
+                target,
+            )
+
+        # -----------------------------
+        # UI
+        # -----------------------------
 
         cv2.putText(
             frame,
@@ -126,8 +196,6 @@ def main():
             2,
         )
 
-# State
-
         cv2.putText(
             frame,
             f"State : {energy.state.name}",
@@ -137,33 +205,6 @@ def main():
             (255, 255, 255),
             2,
         )
-
-        if energy.state.name == "OVERLOAD":
-
-            cv2.putText(
-                frame,
-                "!!! OVERLOAD !!!",
-                (20, 280),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                1,
-                (0, 0, 255),
-                3,
-            )
-        
-        if energy.state == EnergyState.OVERLOAD:
-
-            cv2.putText(
-                frame,
-                "OVERLOAD!",
-                (20, 280),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                1,
-                (0, 0, 255),
-                3,
-            )
-
-
-# FPS
 
         fps.draw(frame)
 
@@ -177,19 +218,51 @@ def main():
             2,
         )
 
-        shake_charge = energy.charge
-
-        if energy.state == EnergyState.OVERLOAD:
-            shake_charge = 1.2
-
-        frame = shake.apply(
-            frame,
-            shake_charge,
+        finished = projectile.update(
+            frame.shape[1],
+            frame.shape[0],
         )
+
+        projectile.draw(frame)
+
+        if finished:
+
+            print("EXPLOSION TRIGGERED")
+
+            explosion.trigger(
+                (
+                    int(projectile.x),
+                    int(projectile.y),
+                )
+            )
+
+            energy_engine.reset()
+
+        explosion.update()
+        explosion.draw(frame)
 
         cv2.imshow("VisionFX", frame)
 
-        if cv2.waitKey(1) & 0xFF == ord("q"):
+        # if cv2.waitKey(1) & 0xFF == ord("q"):
+        #     break
+        key = cv2.waitKey(1) & 0xFF
+
+        if key == ord("1"):
+            current_power = Power.PLASMA
+
+        elif key == ord("2"):
+            current_power = Power.FIRE
+
+        elif key == ord("3"):
+            current_power = Power.ICE
+
+        elif key == ord("4"):
+            current_power = Power.LIGHTNING
+
+        elif key == ord("5"):
+            current_power = Power.DARK
+
+        elif key == ord("q"):
             break
 
     camera.release()

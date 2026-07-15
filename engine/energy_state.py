@@ -2,6 +2,7 @@ from enum import Enum, auto
 
 
 class EnergyState(Enum):
+
     IDLE = auto()
 
     CORE_CREATED = auto()
@@ -13,7 +14,5 @@ class EnergyState(Enum):
     FULL_POWER = auto()
 
     OVERLOAD = auto()
-
-    EXPLODING = auto()
 
     COOLDOWN = auto()

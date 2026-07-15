@@ -12,8 +12,6 @@ class EnergyData:
 
     beam_length: float
 
-    core_alive: bool
+    overload_progress: float = 0.0
 
-    exploded: bool
-
-    overload_progress: float
+    explosion_progress: float = 0.0
