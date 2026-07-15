@@ -17,6 +17,15 @@ from effects.explosion import Explosion
 
 from engine.power import Power
 
+from gestures.open_palm import OpenPalmDetector
+from effects.energy_shield import EnergyShield
+
+from gestures.repulsor_detector import RepulsorDetector
+from effects.arc_reactor import ArcReactor
+from engine.repulsor_engine import RepulsorEngine, RepulsorData
+from effects.repulsor_beam import RepulsorBeam
+from effects.repulsor_impact import RepulsorImpact
+
 import cv2
 
 
@@ -31,7 +40,15 @@ def main():
     energy_engine = EnergyEngine()
 
     beam = EnergyBeam()
+    
     orb = EnergyOrb()
+    shield = EnergyShield()
+    reactor = ArcReactor()
+    repulsor_beam = RepulsorBeam()
+    repulsor_impact = RepulsorImpact()
+    
+    repulsor_engine = RepulsorEngine()
+
     projectile = EnergyProjectile()
 
     current_power = Power.PLASMA
@@ -39,6 +56,11 @@ def main():
     explosion = Explosion()
 
     punch = ForwardPunchDetector()
+
+    palm = OpenPalmDetector()
+
+    repulsor_detector = RepulsorDetector()
+    
 
     while True:
 
@@ -59,6 +81,11 @@ def main():
         thumb = None
         index = None
         punch_detected = False
+        is_open_palm = False
+        is_repulsor = False
+        repulsor_data = RepulsorData(
+            repulsor_engine.charge
+        )
 
         if results.multi_hand_landmarks:
 
@@ -77,6 +104,50 @@ def main():
             )
 
             punch_detected = punch.detect(hand_landmarks)
+
+            
+# # temp
+#             if repulsor_fire:
+
+#                 cv2.putText(
+#                     frame,
+#                     "REPULSOR FIRE",
+#                     (20, 400),
+#                     cv2.FONT_HERSHEY_SIMPLEX,
+#                     1,
+#                     (255, 255, 255),
+#                     3,
+#                 )
+
+            if current_power == Power.SHIELD:
+                is_open_palm = palm.detect(hand_landmarks)  
+            else:
+                is_open_palm = False
+            
+            is_repulsor = repulsor_detector.detect(
+                hand_landmarks
+            )
+
+            cv2.putText(
+                frame,
+                f"Repulsor: {is_repulsor}",
+                (20, 440),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.8,
+                (0, 255, 255),
+                2,
+            )
+
+            repulsor_data = repulsor_engine.update(
+                is_repulsor
+            )
+
+            repulsor_fire = (
+                is_repulsor
+                and repulsor_data.charge >= 0.95
+                
+            )
+                
 
 
             cv2.circle(frame, thumb, 8, (0, 255, 0), -1)
@@ -106,18 +177,10 @@ def main():
         # Draw Beam & Orb
         # -----------------------------
 
-        cv2.putText(
-                frame,
-                f"Choose Power : {current_power.name}",
-                (20, 240),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.8,
-                (255, 255, 255),
-                2,
-            )
 
         if (
-            energy.state == EnergyState.ACTIVE
+            current_power != Power.SHIELD
+            and energy.state == EnergyState.ACTIVE
             and not projectile.active
             and thumb is not None
             and index is not None
@@ -129,6 +192,7 @@ def main():
                 thumb,
                 index,
                 energy.charge,
+                current_power,
             )
 
             
@@ -143,6 +207,7 @@ def main():
             orb.draw(
                 frame,
                 energy.charge,
+                current_power,
             )
 
         # if (
@@ -198,6 +263,26 @@ def main():
 
         cv2.putText(
             frame,
+            f"Repulsor Charge : {int(repulsor_data.charge * 100)}%",
+            (20, 400),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.8,
+            (255, 255, 255),
+            2,
+        )
+
+        cv2.putText(
+                frame,
+                f"Choose Power : {current_power.name}",
+                (20, 240),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.8,
+                (255, 255, 255),
+                2,
+            )
+
+        cv2.putText(
+            frame,
             f"State : {energy.state.name}",
             (20, 200),
             cv2.FONT_HERSHEY_SIMPLEX,
@@ -241,6 +326,113 @@ def main():
         explosion.update()
         explosion.draw(frame)
 
+        if (
+            current_power == Power.SHIELD
+            and is_open_palm
+            and thumb is not None
+            and index is not None
+        ):
+
+            wrist = hand_landmarks.landmark[0]
+            middle = hand_landmarks.landmark[9]
+
+            wx = int(wrist.x * frame_width)
+            wy = int(wrist.y * frame_height)
+
+            mx = int(middle.x * frame_width)
+            my = int(middle.y * frame_height)
+
+            dx = mx - wx
+            dy = my - wy
+
+            center = (
+                mx + int(dx * 0.6),
+                my + int(dy * 0.6),
+            )
+
+            shield.draw(
+                frame,
+                center,
+            )
+
+        # ***Repulsor**
+        if (
+            results.multi_hand_landmarks
+            and is_repulsor
+        ):
+
+            wrist = hand_landmarks.landmark[0]
+            middle = hand_landmarks.landmark[9]
+
+            wx = int(wrist.x * frame_width)
+            wy = int(wrist.y * frame_height)
+
+            mx = int(middle.x * frame_width)
+            my = int(middle.y * frame_height)
+
+            center = (
+                (wx + mx) // 2,
+                (wy + my) // 2,
+            )
+
+            reactor.draw(
+                frame,
+                center,
+                repulsor_data.charge,
+            )
+
+            # Fire only after full charge
+            if repulsor_data.charge >= 0.95:
+
+                dx = mx - wx
+                dy = my - wy
+
+                length = (dx * dx + dy * dy) ** 0.5
+
+                if length == 0:
+                    length = 1
+
+                distance = max(frame_width, frame_height)
+
+                beam_end = (
+                    int(center[0] + dx / length * distance),
+                    int(center[1] + dy / length * distance),
+                )
+
+                beam_end = (
+                    max(0, min(frame_width - 1, beam_end[0])),
+                    max(0, min(frame_height - 1, beam_end[1])),
+                )
+
+                repulsor_beam.draw(
+                    frame,
+                    center,
+                    beam_end,
+                    repulsor_data.charge,
+                )
+
+                # -----------------------------
+                # Camera Flash
+                # -----------------------------
+
+                overlay = frame.copy()
+
+                overlay[:] = (255, 255, 255)
+
+                cv2.addWeighted(
+                    overlay,
+                    0.08,
+                    frame,
+                    0.94,
+                    0,
+                    frame,
+                )
+
+                repulsor_impact.draw(
+                    frame,
+                    beam_end,
+                )
+
         cv2.imshow("VisionFX", frame)
 
         # if cv2.waitKey(1) & 0xFF == ord("q"):
@@ -261,6 +453,9 @@ def main():
 
         elif key == ord("5"):
             current_power = Power.DARK
+        
+        elif key == ord("6"):
+            current_power = Power.SHIELD
 
         elif key == ord("q"):
             break

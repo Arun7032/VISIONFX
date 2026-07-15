@@ -4,6 +4,8 @@ import time
 import random
 from effects.lightning import LightningBeam
 
+from engine.power import Power
+
 
 class EnergyOrb:
 
@@ -24,7 +26,7 @@ class EnergyOrb:
         self.x += (tx - self.x) * 0.25
         self.y += (ty - self.y) * 0.25
 
-    def draw(self, frame, charge):
+    def draw(self, frame, charge, power):
 
         if self.x is None:
             return
@@ -49,17 +51,36 @@ class EnergyOrb:
         # Color
         # ----------------------------
 
-        if charge < 0.25:
-            color = (0,255,0)
+        if power == Power.PLASMA:
 
-        elif charge < 0.50:
-            color = (0,255,255)
+            if charge < 0.25:
+                color = (0,255,0)
+            elif charge < 0.50:
+                color = (0,255,255)
+            elif charge < 0.75:
+                color = (0,165,255)
+            else:
+                color = (0,0,255)
 
-        elif charge < 0.75:
-            color = (0,165,255)
+        elif power == Power.FIRE:
 
-        else:
-            color = (0,0,255)
+            color = (0,140,255)
+
+        elif power == Power.ICE:
+
+            color = (255,255,0)
+
+        elif power == Power.LIGHTNING:
+
+            color = (255,255,255)
+
+        elif power == Power.DARK:
+
+            color = (180,0,180)
+
+        elif power == Power.SHIELD:
+
+            color = (255,180,0)
 
         # ----------------------------
         # Large Glow

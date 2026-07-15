@@ -6,6 +6,8 @@ from effects.lightning import LightningBeam
 from effects.particles import ParticleSystem
 from effects.spring import SpringPoint
 
+from engine.power import Power
+
 
 class EnergyBeam:
 
@@ -18,31 +20,42 @@ class EnergyBeam:
         self.spring_start = SpringPoint()
         self.spring_end = SpringPoint()
 
-    def draw(self, frame, start, end, charge):
+    def draw(self, frame, start, end, charge, power):
 
         # Smooth the endpoints
         start = self.spring_start.update(start)
         end = self.spring_end.update(end)
 
         # ----------------------------------
-        # Beam color based on charge
+        # Beam color based on charge and power
         # ----------------------------------
 
-        if charge < 0.25:
+        if power == Power.PLASMA:
 
-            color = (0, 255, 0)          # Green
+            if charge < 0.25:
+                color = (0,255,0)
+            elif charge < 0.50:
+                color = (0,255,255)
+            elif charge < 0.75:
+                color = (0,165,255)
+            else:
+                color = (0,0,255)
 
-        elif charge < 0.50:
+        elif power == Power.FIRE:
 
-            color = (0, 255, 255)        # Yellow
+            color = (0,140,255)
 
-        elif charge < 0.75:
+        elif power == Power.ICE:
 
-            color = (0, 165, 255)        # Orange
+            color = (255,255,0)
 
-        else:
+        elif power == Power.LIGHTNING:
 
-            color = (0, 0, 255)          # Red
+            color = (255,255,255)
+
+        else:   # DARK
+
+            color = (180,0,180)
 
         # ----------------------------------
         # Pulse Animation

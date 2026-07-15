@@ -20,7 +20,7 @@ class GlowRenderer:
 
             overlay = frame.copy()
 
-            thickness = int(i * 5 + charge * 10)
+            thickness = int(i * 8 + charge * 18)
 
             alpha = max(
                 0.02,
@@ -44,26 +44,26 @@ class GlowRenderer:
                 frame,
             )
 
-        # -------------------------
-        # Colored Beam
-        # -------------------------
+        # # -------------------------
+        # # Colored Beam
+        # # -------------------------
 
-        cv2.line(
-            frame,
-            start,
-            end,
-            color,
-            int(4 + charge * 8),
-        )
+        # cv2.line(
+        #     frame,
+        #     start,
+        #     end,
+        #     color,
+        #     int(4 + charge * 8),
+        # )
 
-        # -------------------------
-        # White Hot Core
-        # -------------------------
+        # # -------------------------
+        # # White Hot Core
+        # # -------------------------
 
-        cv2.line(
-            frame,
-            start,
-            end,
-            (255, 255, 255),
-            int(2 + charge * 3),
-        )
+        # cv2.line(
+        #     frame,
+        #     start,
+        #     end,
+        #     (255, 255, 255),
+        #     int(2 + charge * 3),
+        # )

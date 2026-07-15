@@ -8,3 +8,4 @@ class Power(Enum):
     ICE = 2
     LIGHTNING = 3
     DARK = 4
+    SHIELD = 5
